@@ -185,6 +185,16 @@ class OrderControllerIntegrationTest {
     }
 
     @Test
+    void internalOrderLookupRequiresAdminKey() throws Exception {
+        UUID shopId = UUID.randomUUID(); UUID docId = UUID.randomUUID(); configure(shopId, docId, true, "CLEAN");
+        CreateOrderResponse created = createOrder(shopId, docId);
+        String id = created.order().orderId().toString();
+        mvc.perform(get("/api/v1/orders/internal/" + id)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/orders/internal/" + id).header("X-Order-Admin-Key", ADMIN_KEY))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orderId").value(id));
+    }
+
+    @Test
     void shopOrderListRequiresAdminKey() throws Exception {
         UUID shopId = UUID.randomUUID(); UUID docId = UUID.randomUUID(); configure(shopId, docId, true, "CLEAN");
         createOrder(shopId, docId);
