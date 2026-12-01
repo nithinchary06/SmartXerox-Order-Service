@@ -17,7 +17,7 @@ public class DocumentClient {
     }
     public DocumentMetadata getMetadata(java.util.UUID documentId) {
         try {
-            return client.get().uri("/api/v1/documents/{id}")
+            return client.get().uri("/api/v1/documents/{id}", documentId)
                     .header("X-Document-Service-Key", serviceKey)
                     .retrieve().body(DocumentMetadata.class);
         } catch (RestClientException e) { throw new ExternalServiceException("Document service unavailable", e); }
