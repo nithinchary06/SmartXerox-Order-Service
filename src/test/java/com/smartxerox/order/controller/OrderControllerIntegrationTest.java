@@ -5,6 +5,7 @@ import com.smartxerox.order.client.DocumentClient;
 import com.smartxerox.order.client.PricingClient;
 import com.smartxerox.order.client.ShopClient;
 import com.smartxerox.order.dto.*;
+import com.smartxerox.order.repository.OrderRepository;
 import com.smartxerox.order.enums.OrderStatus;
 import com.smartxerox.order.enums.PaperSize;
 import com.smartxerox.order.enums.PaymentStatus;
@@ -32,6 +33,7 @@ class OrderControllerIntegrationTest {
     private static final String ADMIN_KEY = "test-order-key";
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
+    @Autowired OrderRepository orderRepository;
     @MockitoBean ShopClient shops;
     @MockitoBean DocumentClient documents;
     @MockitoBean PricingClient pricing;
@@ -155,6 +157,31 @@ class OrderControllerIntegrationTest {
         mvc.perform(patch("/api/v1/orders/" + id + "/status").header("X-Order-Admin-Key", ADMIN_KEY)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"" + status + "\"}"))
                 .andExpect(status().is(expectedHttp));
+    }
+
+    @Test
+    void latePaymentVerificationAfterCancellationIsRejected() throws Exception {
+        UUID shopId = UUID.randomUUID(); UUID docId = UUID.randomUUID(); configure(shopId, docId, true, "CLEAN");
+        CreateOrderResponse created = createOrder(shopId, docId);
+        String id = created.order().orderId().toString();
+        patchStatus(id, "CANCELLED", 200);
+        patchPayment(id, "VERIFIED", 409, null);
+    }
+
+    @Test
+    void inconsistentPricingQuoteIsRejectedAndOrderNotPersisted() throws Exception {
+        UUID shopId = UUID.randomUUID(); UUID docId = UUID.randomUUID(); configure(shopId, docId, true, "CLEAN");
+        when(pricing.quote(any())).thenAnswer(invocation -> {
+            PricingQuoteRequest req = invocation.getArgument(0);
+            return new PricingQuoteResponse(req.shopId(), "INR", req.pageCount(), 3, req.copies(), 1, 4,
+                    req.color(), req.paperSize(), req.sides(), BigDecimal.ONE, BigDecimal.ONE, new BigDecimal("2.00"),
+                    BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("2.00"));
+        });
+        long before = orderRepository.count();
+        mvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(request(shopId, docId, 3, 2, PaperSize.A4, PrintSides.DUPLEX, false))))
+                .andExpect(status().isBadGateway());
+        assertEquals(before, orderRepository.count());
     }
 
     @Test
