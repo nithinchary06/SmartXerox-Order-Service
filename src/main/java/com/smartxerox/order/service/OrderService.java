@@ -129,6 +129,9 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    public OrderResponse getInternal(UUID orderId) { return toResponse(find(orderId)); }
+
+    @Transactional(readOnly = true)
     public List<OrderResponse> listByShop(UUID shopId) {
         return repository.findByShopIdOrderByCreatedAtDesc(shopId).stream().map(this::toResponse).toList();
     }
