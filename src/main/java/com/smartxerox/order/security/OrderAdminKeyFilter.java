@@ -21,7 +21,8 @@ public class OrderAdminKeyFilter extends OncePerRequestFilter {
         boolean status = "PATCH".equals(method) && path.matches("/api/v1/orders/[^/]+/status");
         boolean payment = "PATCH".equals(method) && path.matches("/api/v1/orders/[^/]+/payment");
         boolean list = "GET".equals(method) && path.matches("/api/v1/orders/shop/[^/]+");
-        return !(status || payment || list);
+        boolean internal = "GET".equals(method) && path.matches("/api/v1/orders/internal/[^/]+");
+        return !(status || payment || list || internal);
     }
 
     @Override
