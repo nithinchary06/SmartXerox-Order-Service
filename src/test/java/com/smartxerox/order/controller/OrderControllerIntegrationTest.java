@@ -146,14 +146,14 @@ class OrderControllerIntegrationTest {
 
     private void patchPayment(String id, String status, int expectedHttp, String expectedOrderStatus) throws Exception {
         var result = mvc.perform(patch("/api/v1/orders/" + id + "/payment").header("X-Order-Admin-Key", ADMIN_KEY)
-                .contentType(MediaType.APPLICATION_JSON).content("{\\\"status\\\":\\\"" + status + "\\\"}"));
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"" + status + "\"}"));
         result.andExpect(status().is(expectedHttp));
         if (expectedOrderStatus != null) result.andExpect(jsonPath("$.status").value(expectedOrderStatus));
     }
 
     private void patchStatus(String id, String status, int expectedHttp) throws Exception {
         mvc.perform(patch("/api/v1/orders/" + id + "/status").header("X-Order-Admin-Key", ADMIN_KEY)
-                .contentType(MediaType.APPLICATION_JSON).content("{\\\"status\\\":\\\"" + status + "\\\"}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"" + status + "\"}"))
                 .andExpect(status().is(expectedHttp));
     }
 
