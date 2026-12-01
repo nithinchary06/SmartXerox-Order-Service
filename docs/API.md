@@ -40,6 +40,9 @@ Payment states: PENDING, VERIFIED, FAILED, REFUND_PENDING, REFUNDED. VERIFIED tr
 ```
 Lifecycle: AWAITING_PAYMENT → PAID → QUEUED → PRINTING → READY_FOR_PICKUP → COMPLETED. Cancellation/failure paths require refund initiation for paid orders.
 
+## Internal order lookup
+`GET /internal/{orderId}` — requires `X-Order-Admin-Key`; service-to-service only.
+
 ## Shop orders
 `GET /shop/{shopId}` — requires admin key.
 
