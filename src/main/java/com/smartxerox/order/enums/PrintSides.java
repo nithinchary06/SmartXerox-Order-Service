@@ -1,2 +1,2 @@
-package com.smartxerrox.order.enums;
+package com.smartxerox.order.enums;
 public enum PrintSides { SIMPLEX, DUPLEX }
