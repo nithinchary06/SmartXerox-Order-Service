@@ -171,12 +171,12 @@ class OrderControllerIntegrationTest {
     @Test
     void inconsistentPricingQuoteIsRejectedAndOrderNotPersisted() throws Exception {
         UUID shopId = UUID.randomUUID(); UUID docId = UUID.randomUUID(); configure(shopId, docId, true, "CLEAN");
-        when(pricing.quote(any())).thenAnswer(invocation -> {
+        doAnswer(invocation -> {
             PricingQuoteRequest req = invocation.getArgument(0);
             return new PricingQuoteResponse(req.shopId(), "INR", req.pageCount(), 3, req.copies(), 1, 4,
                     req.color(), req.paperSize(), req.sides(), BigDecimal.ONE, BigDecimal.ONE, new BigDecimal("2.00"),
                     BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("2.00"));
-        });
+        }).when(pricing).quote(any());
         long before = orderRepository.count();
         mvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(request(shopId, docId, 3, 2, PaperSize.A4, PrintSides.DUPLEX, false))))
