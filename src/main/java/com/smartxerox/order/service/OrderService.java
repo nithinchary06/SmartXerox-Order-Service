@@ -89,7 +89,7 @@ public class OrderService {
     public OrderResponse updatePayment(UUID orderId, PaymentStatus next) {
         OrderRecord order = find(orderId);
         PaymentStatus current = order.getPaymentStatus();
-        boolean valid = (current == PaymentStatus.PENDING && (next == PaymentStatus.VERIFIED || next == PaymentStatus.FAILED))
+        boolean valid = ((current == PaymentStatus.PENDING || current == PaymentStatus.FAILED) && (next == PaymentStatus.VERIFIED || next == PaymentStatus.FAILED || next == PaymentStatus.PENDING))
                 || (current == PaymentStatus.VERIFIED && next == PaymentStatus.REFUND_PENDING)
                 || (current == PaymentStatus.REFUND_PENDING && next == PaymentStatus.REFUNDED);
         if (!valid) throw new OrderConflictException("Invalid payment state transition");
@@ -103,10 +103,10 @@ public class OrderService {
         OrderStatus current = order.getStatus();
         boolean valid = switch (current) {
             case AWAITING_PAYMENT -> next == OrderStatus.CANCELLED;
-            case PAID -> next == OrderStatus.QUEUED;
+            case PAID -> next == OrderStatus.QUEUED || next == OrderStatus.CANCELLED;
             case QUEUED -> next == OrderStatus.PRINTING || next == OrderStatus.FAILED || next == OrderStatus.CANCELLED;
-            case PRINTING -> next == OrderStatus.READY_FOR_PICKUP || next == OrderStatus.FAILED;
-            case READY_FOR_PICKUP -> next == OrderStatus.COMPLETED;
+            case PRINTING -> next == OrderStatus.READY_FOR_PICKUP || next == OrderStatus.FAILED || next == OrderStatus.CANCELLED;
+            case READY_FOR_PICKUP -> next == OrderStatus.COMPLETED || next == OrderStatus.CANCELLED;
             default -> false;
         };
         if (!valid) throw new OrderConflictException("Invalid order state transition");
