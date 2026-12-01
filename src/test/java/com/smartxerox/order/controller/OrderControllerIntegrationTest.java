@@ -121,6 +121,43 @@ class OrderControllerIntegrationTest {
     }
 
     @Test
+    void fullPaidPrintLifecycleCanComplete() throws Exception {
+        UUID shopId = UUID.randomUUID(); UUID docId = UUID.randomUUID(); configure(shopId, docId, true, "CLEAN");
+        CreateOrderResponse created = createOrder(shopId, docId);
+        String id = created.order().orderId().toString();
+        patchPayment(id, "VERIFIED", 200, "PAID");
+        patchStatus(id, "QUEUED", 200);
+        patchStatus(id, "PRINTING", 200);
+        patchStatus(id, "READY_FOR_PICKUP", 200);
+        patchStatus(id, "COMPLETED", 200);
+    }
+
+    @Test
+    void paidOrderCanBeCancelledOnlyAfterRefundInitiation() throws Exception {
+        UUID shopId = UUID.randomUUID(); UUID docId = UUID.randomUUID(); configure(shopId, docId, true, "CLEAN");
+        CreateOrderResponse created = createOrder(shopId, docId);
+        String id = created.order().orderId().toString();
+        patchPayment(id, "VERIFIED", 200, "PAID");
+        patchStatus(id, "CANCELLED", 409);
+        patchPayment(id, "REFUND_PENDING", 200, null);
+        patchStatus(id, "CANCELLED", 200);
+        patchPayment(id, "REFUNDED", 200, null);
+    }
+
+    private void patchPayment(String id, String status, int expectedHttp, String expectedOrderStatus) throws Exception {
+        var result = mvc.perform(patch("/api/v1/orders/" + id + "/payment").header("X-Order-Admin-Key", ADMIN_KEY)
+                .contentType(MediaType.APPLICATION_JSON).content("{\\\"status\\\":\\\"" + status + "\\\"}"));
+        result.andExpect(status().is(expectedHttp));
+        if (expectedOrderStatus != null) result.andExpect(jsonPath("$.status").value(expectedOrderStatus));
+    }
+
+    private void patchStatus(String id, String status, int expectedHttp) throws Exception {
+        mvc.perform(patch("/api/v1/orders/" + id + "/status").header("X-Order-Admin-Key", ADMIN_KEY)
+                .contentType(MediaType.APPLICATION_JSON).content("{\\\"status\\\":\\\"" + status + "\\\"}"))
+                .andExpect(status().is(expectedHttp));
+    }
+
+    @Test
     void shopOrderListRequiresAdminKey() throws Exception {
         UUID shopId = UUID.randomUUID(); UUID docId = UUID.randomUUID(); configure(shopId, docId, true, "CLEAN");
         createOrder(shopId, docId);
