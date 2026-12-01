@@ -93,6 +93,12 @@ public class OrderService {
                 || (current == PaymentStatus.VERIFIED && next == PaymentStatus.REFUND_PENDING)
                 || (current == PaymentStatus.REFUND_PENDING && next == PaymentStatus.REFUNDED);
         if (!valid) throw new OrderConflictException("Invalid payment state transition");
+        if (next == PaymentStatus.VERIFIED && order.getStatus() != OrderStatus.AWAITING_PAYMENT)
+            throw new OrderConflictException("Payment cannot be verified for a cancelled or already processed order");
+        if (next == PaymentStatus.REFUND_PENDING && order.getStatus() == OrderStatus.AWAITING_PAYMENT)
+            throw new OrderConflictException("Refund cannot be initiated before payment verification");
+        if (next == PaymentStatus.REFUNDED && order.getStatus() != OrderStatus.CANCELLED && order.getStatus() != OrderStatus.FAILED)
+            throw new OrderConflictException("Order must be cancelled or failed before refund completion");
         order.setPaymentStatus(next);
         if (next == PaymentStatus.VERIFIED && order.getStatus() == OrderStatus.AWAITING_PAYMENT) order.setStatus(OrderStatus.PAID);
         return toResponse(repository.save(order));
@@ -129,11 +135,21 @@ public class OrderService {
 
     private void validateQuote(PricingQuoteResponse quote, CreateOrderRequest request,
                                DocumentMetadata document, int selectedPages) {
+        int expectedImpressions = Math.multiplyExact(selectedPages, request.copies());
+        int expectedSheets = Math.multiplyExact(request.sides() == com.smartxerox.order.enums.PrintSides.DUPLEX
+                ? (selectedPages + 1) / 2 : selectedPages, request.copies());
         if (quote == null || !request.shopId().equals(quote.shopId())
                 || quote.documentPageCount() != document.pageCount()
                 || quote.selectedPageCount() != selectedPages || quote.copies() != request.copies()
+                || quote.impressions() != expectedImpressions || quote.sheets() != expectedSheets
                 || quote.paperSize() != request.paperSize() || quote.sides() != request.sides()
-                || quote.color() != request.color()) {
+                || quote.color() != request.color() || quote.currency() == null || !quote.currency().matches("[A-Z]{3}")
+                || quote.printingCharge() == null || quote.paperCharge() == null || quote.subtotal() == null
+                || quote.taxPercent() == null || quote.taxAmount() == null || quote.total() == null
+                || quote.printingCharge().signum() < 0 || quote.paperCharge().signum() < 0
+                || quote.subtotal().signum() < 0 || quote.taxAmount().signum() < 0 || quote.total().signum() < 0
+                || quote.printingCharge().add(quote.paperCharge()).compareTo(quote.subtotal()) != 0
+                || quote.subtotal().add(quote.taxAmount()).compareTo(quote.total()) != 0) {
             throw new ExternalServiceException("Pricing service returned an inconsistent quote", null);
         }
     }
