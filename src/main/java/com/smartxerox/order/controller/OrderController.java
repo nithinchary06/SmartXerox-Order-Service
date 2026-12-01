@@ -23,6 +23,9 @@ public class OrderController {
         return ResponseEntity.status(201).body(service.create(request));
     }
 
+    @GetMapping("/internal/{orderId}")
+    public OrderResponse getInternal(@PathVariable UUID orderId) { return service.getInternal(orderId); }
+
     @GetMapping("/{orderId}")
     public OrderResponse get(@PathVariable UUID orderId, @RequestHeader(name = "X-Order-Access-Token", required = false) String token) {
         return service.get(orderId, token);
